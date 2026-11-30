@@ -13,7 +13,7 @@ A native macOS client for Radmin VPN networks, forked from [islamyus/radmin-vpn-
 
 1. Download the prebuilt `.dmg` from [Releases](../../releases), or build locally (requires Xcode Command Line Tools and Rust):
    ```zsh
-   git clone https://github.com
+   git clone https://github.com/keryxvoid/radmin-vpn-macOS-12.6.8.git
    cd radmin-vpn-macOS-12.6.8
    zsh scripts/build-engine.sh
    ```
