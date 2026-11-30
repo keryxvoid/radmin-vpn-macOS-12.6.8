@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "RadminVPNMac",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v12)],
     products: [
         .executable(name: "RadminVPN", targets: ["RadminMac"]),
         .executable(name: "radmin-bridge", targets: ["RadminBridge"]),
