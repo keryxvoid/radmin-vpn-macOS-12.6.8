@@ -5,8 +5,8 @@ import RadminCore
 
 enum RadminAppearance: String, CaseIterable {
     case light, dark, system
-    var title: String { switch self { case .light: "Светлая"; case .dark: "Тёмная"; case .system: "Автоматически" } }
-    var scheme: ColorScheme? { switch self { case .light: .light; case .dark: .dark; case .system: nil } }
+    var title: String { switch self { case .light: return "Light"; case .dark: return "Dark"; case .system: return "Automatic" } }
+    var scheme: ColorScheme? { switch self { case .light: return .light; case .dark: return .dark; case .system: return nil } }
 }
 
 struct RadminColors {
@@ -41,32 +41,32 @@ private struct RadminWindowContent: View {
     private var colors: RadminColors { RadminColors(dark: scheme == .dark) }
     private var address: String { model.snapshot?.vip ?? "—" }
     private var status: String {
-        if model.serverConnected { return model.snapshot?.interfaceReady == true ? "В сети" : "Ожидание адаптера" }
+        if model.serverConnected { return model.snapshot?.interfaceReady == true ? "Online" : "Waiting for adapter" }
         switch model.phase {
-        case "stopped": return "Не в сети"
-        case "error": return "Ошибка подключения"
-        case "stopping": return "Отключение…"
-        case "provisioning": return "Регистрация…"
-        default: return "Подключение…"
+        case "stopped": return "Offline"
+        case "error": return "Connection error"
+        case "stopping": return "Disconnecting…"
+        case "provisioning": return "Registering…"
+        default: return "Connecting…"
         }
     }
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 13) {
-                Menu("Система") {
-                    Button(model.active ? "Отключить" : "Подключить") { power() }.disabled(model.phase == "stopping")
-                    SettingsLink { Text("Настройки…") }
+                Menu("System") {
+                    Button(model.active ? "Disconnect" : "Connect") { power() }.disabled(model.phase == "stopping")
+                    Button("Settings…") { NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil) }
                     Divider()
-                    Button("Выход") { NSApplication.shared.terminate(nil) }.keyboardShortcut("q")
+                    Button("Quit") { NSApplication.shared.terminate(nil) }.keyboardShortcut("q")
                 }
-                Menu("Сеть") {
-                    Button("Создать сеть…") { model.showCreateNetwork = true }.disabled(!model.serverConnected)
-                    Button("Присоединиться к сети…") { model.showJoinNetwork = true }.disabled(!model.serverConnected)
+                Menu("Network") {
+                    Button("Create Network…") { model.showCreateNetwork = true }.disabled(!model.serverConnected)
+                    Button("Join Network…") { model.showJoinNetwork = true }.disabled(!model.serverConnected)
                     Divider()
-                    Button("Повторить соединения") { model.retryPeers() }.disabled(!model.serverConnected)
+                    Button("Retry Connections") { model.retryPeers() }.disabled(!model.serverConnected)
                 }
-                Menu("Справка") {
-                    Button("О программе и соединении") { showDetails = true }
+                Menu("Help") {
+                    Button("About & Connection Info") { showDetails = true }
                 }
                 Spacer(minLength: 0)
             }.menuStyle(.borderlessButton).menuIndicator(.hidden).tint(.primary).fixedSize(horizontal: false, vertical: true)
@@ -127,7 +127,7 @@ private struct RadminWindowContent: View {
                             Text(model.serverConnected ? "Нет подключённых сетей" : (model.active ? "Ожидаем подключение…" : "Нажмите кнопку питания"))
                                 .font(.system(size: 12)).foregroundStyle(.secondary)
                             if model.serverConnected {
-                                Button("Присоединиться к сети…") { model.showJoinNetwork = true }.controlSize(.small)
+                                Button("Join Network…") { model.showJoinNetwork = true }.controlSize(.small)
                             }
                         }.frame(maxWidth: .infinity).padding(.top, 48)
                     }
@@ -146,16 +146,16 @@ private struct RadminWindowContent: View {
             .sheet(isPresented: $model.showCreateNetwork) { RadminNetworkSheet(model: model, creating: true) }
             .sheet(isPresented: $model.showBridgeSetup) {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Однократная настройка адаптера").font(.headline)
-                    Text("Установите системный помощник Radmin VPN один раз. После этого подключение и переподключение не требуют пароля администратора для адаптера.")
-                    Text("Помощник создаёт только адаптер Radmin. Движок и ключи остаются в вашем пользовательском процессе.")
+                    Text("One-Time Adapter Setup").font(.headline)
+                    Text("Install the Radmin VPN system helper once. After this, connecting and reconnecting will not ask for your administrator password.")
+                    Text("The helper only creates the Radmin virtual adapter. The engine and keys stay in your user process.")
                         .font(.caption).foregroundStyle(.secondary)
                     if !model.bridgeInstallMessage.isEmpty { Text(model.bridgeInstallMessage).font(.caption).textSelection(.enabled) }
                     HStack {
-                        Button("Позже") { model.showBridgeSetup = false }.disabled(model.bridgeInstallPending)
+                        Button("Later") { model.showBridgeSetup = false }.disabled(model.bridgeInstallPending)
                         Spacer()
                         if model.bridgeInstallPending { ProgressView().controlSize(.small) }
-                        Button("Установить и подключить") { model.installBridgeService(connectAfter: true) }
+                        Button("Install & Connect") { model.installBridgeService(connectAfter: true) }
                             .buttonStyle(.borderedProminent).disabled(model.bridgeInstallPending)
                     }
                 }.padding(24).frame(width: 410).interactiveDismissDisabled(model.bridgeInstallPending)
@@ -196,7 +196,7 @@ private struct RadminWindowContent: View {
                         .simultaneousGesture(TapGesture(count: 2).onEnded { model.ping(peer) })
                         .contextMenu {
                             Text(transport(peer))
-                            Button("Проверить связь") { model.ping(peer) }.disabled(peer.status != "Connected")
+                            Button("Ping Peer") { model.ping(peer) }.disabled(peer.status != "Connected")
                             Button("Скопировать IP-адрес") { copy(peer.peer.vip) }
                         }.help("\(transport(peer)) · \(qualityDescription(peer))")
                         .accessibilityElement(children: .combine)
@@ -219,25 +219,25 @@ private struct RadminWindowContent: View {
     }
     private func qualityDescription(_ peer: EnginePeerView) -> String {
         guard peer.status == "Connected" else { return transport(peer) }
-        guard let quality = model.peerQuality[peer.id], let bars = quality.bars(at: ProcessInfo.processInfo.systemUptime) else { return "Задержка ещё не измерена" }
-        guard let rtt = quality.rttMilliseconds else { return "Нет ответа на проверку связи" }
+        guard let quality = model.peerQuality[peer.id], let bars = quality.bars(at: ProcessInfo.processInfo.systemUptime) else { return "Latency not measured yet" }
+        guard let rtt = quality.rttMilliseconds else { return "No ping response" }
         return String(format: "Ping %.0f мс · %d из 4", rtt, bars)
     }
     private var connectionDetails: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Radmin VPN для macOS").font(.headline)
-            LabeledContent("Адрес", value: address)
-            LabeledContent("Адаптер", value: model.snapshot?.interfaceReady == true ? "Подключён" : "Не подключён")
-            LabeledContent("Отправлено", value: ByteCountFormatter.string(fromByteCount: Int64(clamping: model.snapshot?.traffic.sentBytes ?? 0), countStyle: .binary))
-            LabeledContent("Получено", value: ByteCountFormatter.string(fromByteCount: Int64(clamping: model.snapshot?.traffic.receivedBytes ?? 0), countStyle: .binary))
-            LabeledContent("Отброшено кадров", value: String(model.snapshot?.traffic.dropped ?? 0))
+            Text("Radmin VPN for macOS").font(.headline)
+            LabeledContent("IP Address", value: address)
+            LabeledContent("Adapter", value: model.snapshot?.interfaceReady == true ? "Connected" : "Not connected")
+            LabeledContent("Sent", value: ByteCountFormatter.string(fromByteCount: Int64(clamping: model.snapshot?.traffic.sentBytes ?? 0), countStyle: .binary))
+            LabeledContent("Received", value: ByteCountFormatter.string(fromByteCount: Int64(clamping: model.snapshot?.traffic.receivedBytes ?? 0), countStyle: .binary))
+            LabeledContent("Dropped frames", value: String(model.snapshot?.traffic.dropped ?? 0))
             if let traffic = model.snapshot?.traffic, traffic.congestionWaits != nil {
-                LabeledContent("Ожиданий окна UDP", value: String(traffic.congestionWaits ?? 0))
-                LabeledContent("Потери: вход / адаптер", value: "\(traffic.receiveQueueDropped ?? 0) / \(traffic.interfaceDropped ?? 0)")
-                LabeledContent("Потери: очередь / пересылка", value: "\(traffic.forwardQueueDropped ?? 0) / \(traffic.forwardingDropped ?? 0)")
+                LabeledContent("UDP window waits", value: String(traffic.congestionWaits ?? 0))
+                LabeledContent("Drops: input / adapter", value: "\(traffic.receiveQueueDropped ?? 0) / \(traffic.interfaceDropped ?? 0)")
+                LabeledContent("Drops: queue / forward", value: "\(traffic.forwardQueueDropped ?? 0) / \(traffic.forwardingDropped ?? 0)")
             }
             Divider()
-            Text("Независимый клиент · 0.3.3\nOpenRad 2.0.1 · GPL-3.0 / MIT\nНе связан с Famatech.").font(.system(size: 10)).foregroundStyle(.secondary)
+            Text("Independent client · 0.3.3\nOpenRad 2.0.1 · GPL-3.0 / MIT\nNot affiliated with Famatech.").font(.system(size: 10)).foregroundStyle(.secondary)
         }.font(.system(size: 11))
     }
     private func power() { if model.active { model.disconnect() } else { model.connect() } }
@@ -254,10 +254,10 @@ private struct RadminWindowContent: View {
         case "Relay": return "Через сервер"
         default:
             switch peer.status {
-            case "Offline": return "Не в сети"
-            case "Connecting": return "Подключение…"
+            case "Offline": return "Offline"
+            case "Connecting": return "Connecting…"
             case "Failed", "Refused": return "Нет соединения"
-            default: return "В сети"
+            default: return "Online"
             }
         }
     }
@@ -276,10 +276,10 @@ struct RadminNetworkSheet: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 17) {
-            Text(creating ? "Создать сеть" : "Присоединиться к сети").font(.system(size: 16, weight: .semibold))
+            Text(creating ? "Create Network" : "Join Network").font(.system(size: 16, weight: .semibold))
             if !creating {
                 Picker("Тип сети", selection: $model.privateNetwork) {
-                    Text("Частная сеть").tag(true)
+                    Text("Private Network").tag(true)
                     Text("Игровая сеть").tag(false)
                 }.pickerStyle(.segmented).labelsHidden()
             }
@@ -289,7 +289,7 @@ struct RadminNetworkSheet: View {
                     SecureField("Пароль:", text: $password)
                     if creating { SecureField("Повторите пароль:", text: $confirmation) }
                 }
-            }.formStyle(.columns).disabled(model.operationPending)
+            }.disabled(model.operationPending)
             if !creating && !model.privateNetwork {
                 Text("Введите точное название публичной игровой сети Radmin. Пароль для неё не требуется.").font(.system(size: 11)).foregroundStyle(.secondary)
             }
@@ -301,8 +301,8 @@ struct RadminNetworkSheet: View {
             HStack {
                 if model.operationPending { ProgressView().controlSize(.small) }
                 Spacer()
-                Button("Отмена") { dismiss() }.keyboardShortcut(.cancelAction).disabled(model.operationPending)
-                Button(creating ? "Создать" : "Подключиться") {
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(model.operationPending)
+                Button(creating ? "Create" : "Подключиться") {
                     if creating { model.createNetwork(name: model.networkName, password: password) }
                     else { model.networkPassword = password; model.join() }
                     password = ""; confirmation = ""
@@ -311,5 +311,22 @@ struct RadminNetworkSheet: View {
         }.padding(22).frame(width: 350).tint(RadminColors.teal)
             .onAppear { model.operationMessage = "" }
             .onDisappear { password = ""; confirmation = ""; model.networkPassword = "" }
+    }
+}
+
+
+private struct LabeledContent: View {
+    let title: String
+    let value: String
+    init(_ title: String, value: String) {
+        self.title = title
+        self.value = value
+    }
+    var body: some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Text(value).foregroundStyle(.secondary)
+        }
     }
 }

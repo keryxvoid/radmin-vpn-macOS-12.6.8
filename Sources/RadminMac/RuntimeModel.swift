@@ -7,7 +7,7 @@ import RadminCore
 @MainActor
 final class RuntimeModel: ObservableObject {
     @Published var phase = "stopped"
-    @Published var connectionDetail = "Отключено"
+    @Published var connectionDetail = "Disconnected"
     @Published var snapshot: EngineSnapshot?
     @Published var deviceName = Host.current().localizedName ?? "MacBook"
     @Published var networkName = ""
@@ -56,7 +56,7 @@ final class RuntimeModel: ObservableObject {
         linkMonitorTask = Task { [weak self] in
             while !Task.isCancelled {
                 self?.refreshLinkQuality()
-                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                do { try await Task.sleep(nanoseconds: 1_000_000_000) } catch { return }
             }
         }
     }
@@ -75,19 +75,19 @@ final class RuntimeModel: ObservableObject {
             onlineSince = nil
             peerQuality = [:]; pingRequests = [:]
             operationMessage = ""; phase = "connecting"
-            connectionDetail = "Подключение к Radmin…"
+            connectionDetail = "Connecting to Radmin…"
             try send(["command": "connect", "name": deviceName, "force_relay": forceRelay])
         } catch { phase = "error"; connectionDetail = error.localizedDescription; scheduleReconnect() }
     }
     func disconnect() {
         connectionDesired = false; reconnectTask?.cancel(); reconnectTask = nil
         if input == nil {
-            phase = "stopped"; connectionDetail = "Отключено"
+            phase = "stopped"; connectionDetail = "Disconnected"
             snapshot = nil; peerQuality = [:]; pingRequests = [:]
             lastTraffic = nil; uploadRate = 0; downloadRate = 0
             return
         }
-        phase = "stopping"; connectionDetail = "Отключение…"
+        phase = "stopping"; connectionDetail = "Disconnecting…"
         do { try send(["command": "disconnect"]) }
         catch { phase = "error"; connectionDetail = error.localizedDescription }
     }
@@ -98,8 +98,8 @@ final class RuntimeModel: ObservableObject {
         phase = "reconnecting"
         connectionDetail = "Связь потеряна. Повторное подключение через \(Int(delay)) с…"
         reconnectTask = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
-            guard let self, self.connectionDesired else { return }
+            do { try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) } catch { return }
+            guard let self = self, self.connectionDesired else { return }
             self.reconnectTask = nil
             self.connectAttempt()
         }
@@ -154,9 +154,9 @@ final class RuntimeModel: ObservableObject {
     func installBridgeService(connectAfter: Bool = false) {
         guard !active, !bridgeInstallPending else { return }
         bridgeInstallPending = true
-        bridgeInstallMessage = "Подтвердите однократную установку службы адаптера в системном окне."
+        bridgeInstallMessage = "Approve the one-time adapter service installation in the macOS prompt."
         Task {
-            defer { bridgeInstallPending = false }
+            defer { Task { @MainActor in self.bridgeInstallPending = false } }
             do {
                 bridgeInstallMessage = try await BridgeServiceInstaller.install()
                 bridgeServiceInstalled = BridgeServiceInstaller.installed
@@ -181,8 +181,8 @@ final class RuntimeModel: ObservableObject {
         child.standardInput = stdin; child.standardOutput = stdout; child.standardError = stderr
         stdout.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
-            Task { @MainActor in
-                guard let self, self.generation == token else { return }
+            Task { @MainActor [weak self] in
+                guard let self = self, self.generation == token else { return }
                 self.consume(data)
             }
         }
@@ -190,8 +190,8 @@ final class RuntimeModel: ObservableObject {
         stderr.fileHandleForReading.readabilityHandler = { handle in _ = handle.availableData }
         child.terminationHandler = { [weak self] process in
             let status = process.terminationStatus
-            Task { @MainActor in
-                guard let self, self.generation == token else { return }
+            Task { @MainActor [weak self] in
+                guard let self = self, self.generation == token else { return }
                 stdout.fileHandleForReading.readabilityHandler = nil
                 stderr.fileHandleForReading.readabilityHandler = nil
                 self.input = nil; self.process = nil
@@ -200,7 +200,7 @@ final class RuntimeModel: ObservableObject {
                 self.peerQuality = [:]; self.pingRequests = [:]
                 if self.phase != "error" {
                     self.phase = status == 0 ? "stopped" : "error"
-                    self.connectionDetail = status == 0 ? "Отключено" : "Движок завершился (код \(status))"
+                    self.connectionDetail = status == 0 ? "Disconnected" : "Движок завершился (код \(status))"
                 }
                 self.scheduleReconnect()
             }

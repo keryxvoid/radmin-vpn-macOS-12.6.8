@@ -8,47 +8,53 @@ struct RadminPreferences: View {
     var body: some View {
         HStack(spacing: 0) {
             VStack(spacing: 4) {
-                item("Тема", image: "paintpalette", index: 0)
-                item("Подключение", image: "server.rack", index: 1)
-                item("О программе", image: "info.circle", index: 2)
+                item("Theme", image: "paintpalette", index: 0)
+                item("Connection", image: "server.rack", index: 1)
+                item("About", image: "info.circle", index: 2)
                 Spacer()
             }.padding(10).frame(width: 175).background(.quaternary.opacity(0.35))
             Divider()
             VStack(alignment: .leading, spacing: 18) {
                 switch section {
                 case 0:
-                    Text("Выберите цветовую схему").font(.headline)
-                    Picker("Тема", selection: $appearance) {
+                    Text("Choose color scheme").font(.headline)
+                    Picker("Theme", selection: $appearance) {
                         ForEach(RadminAppearance.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
                     }.pickerStyle(.radioGroup).labelsHidden()
                 case 1:
-                    Text("Параметры подключения").font(.headline)
-                    LabeledContent("Устройство", value: model.deviceName)
-                    Toggle("Использовать только relay", isOn: $model.forceRelay).disabled(model.active)
-                    Text(model.active ? "Для изменения способа соединения сначала отключите VPN кнопкой питания." : "Relay передаёт трафик через сервер, когда прямое соединение недоступно.")
+                    Text("Connection Settings").font(.headline)
+                    HStack {
+                        Text("Device")
+                        Spacer()
+                        Text(model.deviceName).foregroundStyle(.secondary)
+                    }
+                    Toggle("Use relay only", isOn: $model.forceRelay).disabled(model.active)
+                    Text(model.active ? "Disconnect VPN with the power button first to change connection mode." : "Relay routes traffic through a server when a direct peer connection is unavailable.")
                         .font(.system(size: 11)).foregroundStyle(.secondary)
                     Divider()
-                    Text(model.bridgeServiceInstalled ? "Служба адаптера установлена" : "Адаптер без повторного пароля администратора").font(.system(size: 12, weight: .medium))
-                    Button(model.bridgeServiceInstalled ? "Обновить службу адаптера…" : "Установить службу один раз…") { model.installBridgeService() }
+                    Text(model.bridgeServiceInstalled ? "Adapter service installed" : "Adapter without repeated admin passwords").font(.system(size: 12, weight: .medium))
+                    Button(model.bridgeServiceInstalled ? "Update Adapter Service…" : "Install Service Once…") { model.installBridgeService() }
                         .disabled(model.active || model.bridgeInstallPending)
-                    Text(model.bridgeInstallMessage.isEmpty ? "Одно подтверждение администратора при установке. Затем переподключения используют системную службу." : model.bridgeInstallMessage)
+                    Text(model.bridgeInstallMessage.isEmpty ? "One admin approval during setup. Future reconnections use the system service." : model.bridgeInstallMessage)
                         .font(.system(size: 11)).foregroundStyle(.secondary).textSelection(.enabled)
                     Divider()
-                    Text("Язык интерфейса: русский").font(.system(size: 12))
-                    Text("Прокси-сервер и автоматическое обновление в этой версии не поддерживаются.")
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                    Group {
+                        Text("Interface language: English").font(.system(size: 12))
+                        Text("Proxy server and automatic updates are not supported in this version.")
+                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                    }
                 default:
-                    Text("Radmin VPN для macOS").font(.headline)
-                    Text("Версия 0.3.3 · SwiftUI · OpenRad 2.0.1")
-                    Text("Независимый совместимый клиент. Не связан с Famatech. Нативное подключение без Wine и Windows-компонентов.")
+                    Text("Radmin VPN for macOS").font(.headline)
+                    Text("Version 0.3.3 · SwiftUI · OpenRad 2.0.1")
+                    Text("Independent compatible client. Not affiliated with Famatech. Native connection without Wine or Windows components.")
                         .font(.system(size: 12)).foregroundStyle(.secondary)
-                    Link("Исходный движок OpenRad", destination: URL(string: "https://github.com/gringoestrangeiro/openrad")!)
-                    Text("Лицензии: GPL-3.0 и MIT. Полные уведомления о зависимостях находятся в Resources внутри приложения.")
+                    Link("OpenRad Source Engine", destination: URL(string: "https://github.com/gringoestrangeiro/openrad")!)
+                    Text("Licenses: GPL-3.0 and MIT. Full dependency notices are in Resources inside the app bundle.")
                         .font(.system(size: 11)).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
             }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        }.frame(width: 510, height: 420).navigationTitle("Настройки")
+        }.frame(width: 510, height: 420).navigationTitle("Settings")
             .preferredColorScheme(RadminAppearance(rawValue: appearance)?.scheme).tint(RadminColors.teal)
     }
     private func item(_ title: String, image: String, index: Int) -> some View {
