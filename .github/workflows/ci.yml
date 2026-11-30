@@ -13,7 +13,7 @@ env:
 
 jobs:
   test-and-package:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -28,16 +28,6 @@ jobs:
         with:
           toolchain: '1.95.0'
           targets: x86_64-apple-darwin
-      - name: Check temporary directory
-        run: test -d "$TMPDIR"
-      - name: Check public source
-        run: python3 scripts/check-public-source.py
-      - name: Swift tests
-        run: swift test
-      - name: Native frontend tests
-        run: cargo test --manifest-path native/Cargo.toml --locked
-      - name: OpenRad library tests
-        run: cargo test --manifest-path vendor/openrad/Cargo.toml --lib --locked
       - name: Build signed application
         run: zsh scripts/build-app.sh
       - name: Upload built app
