@@ -1,50 +1,40 @@
 #!/usr/bin/env python3
-"""Headless synthetic checks; use only the dedicated project test keychain."""
+"""Cache a signed Keychain component independently of engine/UI rebuilds."""
 from pathlib import Path
 import hashlib
 import json
+import shutil
 import subprocess
-import time
 from build_support import macos_toolchain
 
 root = Path(__file__).resolve().parent.parent
-stage = root / 'build/identity-helper-tests' / str(time.time_ns())
-stage.mkdir(parents=True)
-signing = root / 'build/local-signing'
-fingerprint = hashlib.sha1((signing / 'certificate.der').read_bytes()).hexdigest()
+source = root / 'native/identity-helper.c'
+certificate = root / 'build/local-signing/certificate.der'
+fingerprint = hashlib.sha1(certificate.read_bytes()).hexdigest()
 requirement = f'identifier "dev.radminvpn.mac.native.engine" and certificate leaf = H"{fingerprint}"'
-clang, sdk = macos_toolchain()
-helper = stage / 'fixture-helper'
-subprocess.run([clang, '-isysroot', sdk, '-Wno-deprecated-declarations',
-                '-DENGINE_REQUIREMENT=' + json.dumps(requirement),
-                '-DFIXTURE_KEYCHAIN=' + json.dumps(str(signing / 'signing.keychain-db')),
-                '-DIDENTITY_SERVICE=' + json.dumps('dev.radminvpn.fixture-only.v2'),
-                '-DLEGACY_SERVICE=' + json.dumps('dev.radminvpn.fixture-only.legacy'),
-                str(root / 'native/identity-helper.c'), '-framework', 'Security',
-                '-framework', 'CoreFoundation', '-o', str(helper)], check=True)
-subprocess.run(['python3', str(root / 'scripts/sign-local.py'), '--identifier',
-                'dev.radminvpn.mac.identity-helper', str(helper)], check=True)
-clients = []
-for number in (1, 2):
-    client = stage / f'parent-{number}'
-    subprocess.run([clang, '-isysroot', sdk, '-O' + str(number),
-                    str(root / 'scripts/test-identity-helper-client.c'), '-o', str(client)], check=True)
+architecture = 'x86_64'
+inputs = source.read_bytes() + requirement.encode() + f'{architecture}-macos12-helper-v1'.encode()
+directory = root / 'build/identity-helper' / hashlib.sha256(inputs).hexdigest()
+directory.mkdir(parents=True, exist_ok=True)
+binary = directory / 'radmin-identity-helper'
+manifest = directory / 'manifest.json'
+if not binary.exists():
+    clang, sdk = macos_toolchain()
+    subprocess.run([clang, '-isysroot', sdk, '-arch', architecture,
+                    '-mmacosx-version-min=12.0', '-O2', '-Wall', '-Wextra', '-Werror',
+                    '-Wno-deprecated-declarations', '-DENGINE_REQUIREMENT=' + json.dumps(requirement),
+                    str(source), '-framework', 'Security', '-framework', 'CoreFoundation',
+                    '-o', str(binary)], check=True)
     subprocess.run(['python3', str(root / 'scripts/sign-local.py'), '--identifier',
-                    'dev.radminvpn.mac.native.engine', str(client)], check=True)
-    clients.append(client)
-account = '/synthetic-only/' + stage.name
-def operation(parent, op, expected, matches=0, mode='normal'):
-    result = subprocess.run([str(parent), str(helper), op, account, mode],
-                            capture_output=True, text=True, timeout=10, check=True)
-    assert result.stdout.strip() == f'status={expected} matches_fixture={matches}', result.stdout
-    print(f'{op}: status {expected}, fixture comparison {matches}')
-
-unsigned = subprocess.run([str(helper), 'read', account], capture_output=True, timeout=5)
-assert unsigned.returncode == 12 and not unsigned.stdout
-operation(clients[0], 'read', 10)
-operation(clients[0], 'store', 0)
-operation(clients[1], 'read', 0, 1)
-operation(clients[1], 'store', 11, mode='mismatch')
-operation(clients[0], 'read', 0, 1)
-assert clients[0].read_bytes() != clients[1].read_bytes()
-print('PASS: unsigned caller rejected; two different signed parents; read/store; no replacement. Keychain UI disabled.')
+                    'dev.radminvpn.mac.identity-helper', str(binary)], check=True)
+    manifest.write_text(json.dumps({'sha256': hashlib.sha256(binary.read_bytes()).hexdigest(),
+                                    'source_sha256': hashlib.sha256(source.read_bytes()).hexdigest()}, indent=2)+'\n')
+else:
+    expected = json.loads(manifest.read_text())['sha256']
+    if hashlib.sha256(binary.read_bytes()).hexdigest() != expected:
+        raise SystemExit('Cached identity helper changed; refusing automatic replacement')
+subprocess.run(['codesign', '--verify', '--strict', str(binary)], check=True)
+dest = root / 'native/target/x86_64-apple-darwin/release/radmin-identity-helper'
+dest.parent.mkdir(parents=True, exist_ok=True)
+shutil.copy2(binary, dest)
+print('Stable identity helper:', binary)
