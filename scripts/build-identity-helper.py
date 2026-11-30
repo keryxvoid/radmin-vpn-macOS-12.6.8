@@ -5,15 +5,15 @@ import hashlib
 import json
 import shutil
 import subprocess
-from build_support import host_architecture, macos_toolchain
+from build_support import macos_toolchain
 
 root = Path(__file__).resolve().parent.parent
 source = root / 'native/identity-helper.c'
 certificate = root / 'build/local-signing/certificate.der'
 fingerprint = hashlib.sha1(certificate.read_bytes()).hexdigest()
 requirement = f'identifier "dev.radminvpn.mac.native.engine" and certificate leaf = H"{fingerprint}"'
-architecture = host_architecture()
-inputs = source.read_bytes() + requirement.encode() + f'{architecture}-macos14-helper-v1'.encode()
+architecture = 'x86_64'
+inputs = source.read_bytes() + requirement.encode() + f'{architecture}-macos12-helper-v1'.encode()
 directory = root / 'build/identity-helper' / hashlib.sha256(inputs).hexdigest()
 directory.mkdir(parents=True, exist_ok=True)
 binary = directory / 'radmin-identity-helper'
@@ -21,7 +21,7 @@ manifest = directory / 'manifest.json'
 if not binary.exists():
     clang, sdk = macos_toolchain()
     subprocess.run([clang, '-isysroot', sdk, '-arch', architecture,
-                    '-mmacosx-version-min=14.0', '-O2', '-Wall', '-Wextra', '-Werror',
+                    '-mmacosx-version-min=12.0', '-O2', '-Wall', '-Wextra', '-Werror',
                     '-Wno-deprecated-declarations', '-DENGINE_REQUIREMENT=' + json.dumps(requirement),
                     str(source), '-framework', 'Security', '-framework', 'CoreFoundation',
                     '-o', str(binary)], check=True)
@@ -34,5 +34,7 @@ else:
     if hashlib.sha256(binary.read_bytes()).hexdigest() != expected:
         raise SystemExit('Cached identity helper changed; refusing automatic replacement')
 subprocess.run(['codesign', '--verify', '--strict', str(binary)], check=True)
-shutil.copy2(binary, root / 'native/target/release/radmin-identity-helper')
+dest = root / 'native/target/x86_64-apple-darwin/release/radmin-identity-helper'
+dest.parent.mkdir(parents=True, exist_ok=True)
+shutil.copy2(binary, dest)
 print('Stable identity helper:', binary)
