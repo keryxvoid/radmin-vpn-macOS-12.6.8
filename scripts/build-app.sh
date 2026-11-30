@@ -3,18 +3,18 @@ set -euo pipefail
 ROOT="${0:A:h:h}"
 cd "$ROOT"
 zsh scripts/build-engine.sh
-swift build -c release -Xswiftc -gnone -Xcc -g0 \
+swift build -c release --arch x86_64 -Xswiftc -gnone -Xcc -g0 \
     -Xswiftc -file-prefix-map -Xswiftc "$HOME=/build" \
     -Xswiftc -file-prefix-map -Xswiftc "$ROOT=/source" \
     -Xcc "-ffile-prefix-map=$HOME=/build" -Xcc "-ffile-prefix-map=$ROOT=/source"
-BIN="$(swift build -c release --show-bin-path)"
+BIN="$(swift build -c release --arch x86_64 --show-bin-path)"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 APP="$ROOT/dist/Radmin VPN Native-$STAMP.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$ROOT/build/AppIcon-native-$STAMP.iconset"
 cp packaging/Info.plist "$APP/Contents/Info.plist"
 cp "$BIN/RadminVPN" "$BIN/radmin-bridge" "$APP/Contents/MacOS/"
-cp native/target/release/radmin-mac-engine "$APP/Contents/MacOS/"
-cp native/target/release/radmin-identity-helper "$APP/Contents/MacOS/"
+cp native/target/x86_64-apple-darwin/release/radmin-mac-engine "$APP/Contents/MacOS/"
+cp native/target/x86_64-apple-darwin/release/radmin-identity-helper "$APP/Contents/MacOS/"
 # Remove object/debug paths before signing the distributed Swift executables.
 /usr/bin/strip -S "$APP/Contents/MacOS/RadminVPN" "$APP/Contents/MacOS/radmin-bridge"
 cp LICENSE NOTICE README.md "$APP/Contents/Resources/"
