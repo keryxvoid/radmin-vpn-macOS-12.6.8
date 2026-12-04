@@ -5,7 +5,7 @@ A native macOS client for Radmin VPN networks, forked from [islamyus/radmin-vpn-
 ## Key Changes & Features
 
 - **Intel & macOS 12 Support:** Adapted SwiftUI/Swift APIs and build scripts for Intel (`x86_64`) architecture on macOS 12.0+.
-- **English UI:** Translated all application menus, dialogs, and setup prompts into English.
+- **English UI:** Translated application menus, dialogs, and setup prompts into English.
 - **Native Networking:** Uses Rust/OpenRad and a macOS `utun` virtual adapter without requiring Wine or Rosetta.
 - **Network Capabilities:** Join existing private Radmin VPN networks, view peer status, and communicate over assigned `26.x.x.x` IPv4 addresses.
 
