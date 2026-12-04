@@ -1,6 +1,6 @@
 # Radmin VPN Mac (macOS 12.6.8 Intel · English UI)
 
-A native macOS client for Radmin VPN networks, forked from [islamyus/radmin-vpn-mac](https://github.com) and adapted for macOS 12.6.8 (Monterey) Intel (`x86_64`) with an English interface.
+A native macOS client for Radmin VPN networks, forked from [islamyus/radmin-vpn-mac](https://github.com) and adapted for macOS 12.6.8 (Monterey) Intel (`x86_64`)
 
 ## Key Changes & Features
 
